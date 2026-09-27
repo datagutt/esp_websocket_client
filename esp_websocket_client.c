@@ -980,7 +980,14 @@ esp_err_t esp_websocket_client_destroy(esp_websocket_client_handle_t client)
     }
 
     if (client->status_bits && (STOPPED_BIT & xEventGroupGetBits(client->status_bits)) == 0) {
-        stop_wait_task(client);
+        if (stop_wait_task(client) != ESP_OK) {
+            // Called from the websocket task itself: freeing now would rip the
+            // transport/TLS context out from under the still-running task,
+            // which then reconnects through freed memory (use-after-free).
+            ESP_LOGE(TAG, "Refusing to destroy a running client from its own task; "
+                     "use esp_websocket_client_destroy_on_exit()");
+            return ESP_FAIL;
+        }
     }
 
     destroy_and_free_resources(client);
