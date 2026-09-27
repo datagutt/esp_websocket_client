@@ -1,6 +1,7 @@
-version: "1.9.0"
-description: WebSocket protocol client for ESP-IDF
-url: https://github.com/espressif/esp-protocols/tree/master/components/esp_websocket_client
+version: "1.9.1"
+description: WebSocket protocol client for ESP-IDF (fork with cross-task TLS teardown fixes)
+url: https://github.com/datagutt/esp_websocket_client
+license: Apache-2.0
 dependencies:
   idf:
     version: ">=5.0"
