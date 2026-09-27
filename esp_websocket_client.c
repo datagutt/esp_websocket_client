@@ -168,6 +168,12 @@ struct esp_websocket_client {
     bool                        run;
     bool                        wait_for_pong_resp;
     bool                        selected_for_destroying;
+    // Abort requested by a sender task; performed by the websocket task.
+    // Senders must never esp_transport_close() themselves: the websocket
+    // task polls the transport with client->lock RELEASED, so a close from
+    // another task frees the TLS context under a concurrent poll (UAF).
+    bool                        pending_abort;
+    esp_websocket_error_type_t  pending_abort_error;
     EventGroupHandle_t          status_bits;
     SemaphoreHandle_t           lock;
 #ifdef CONFIG_ESP_WS_CLIENT_SEPARATE_TX_LOCK
@@ -782,14 +788,18 @@ static int esp_websocket_client_send_with_exact_opcode(esp_websocket_client_hand
             } else {
                 esp_websocket_client_error(client, "esp_transport_write() returned %d, errno=%d", ret, errno);
             }
-            ESP_LOGD(TAG, "Calling abort_connection due to send error");
+            // Do NOT abort (esp_transport_close) from the sender's task: the
+            // websocket task may be inside esp_transport_poll_read() with
+            // client->lock released, and closing here frees the TLS context
+            // under that poll (use-after-free). Defer the abort to the
+            // websocket task, which performs it at the top of its loop.
+            ESP_LOGD(TAG, "Deferring abort_connection to websocket task due to send error");
+            client->pending_abort = true;
+            client->pending_abort_error = WEBSOCKET_ERROR_TYPE_TCP_TRANSPORT;
 #ifdef CONFIG_ESP_WS_CLIENT_SEPARATE_TX_LOCK
-            esp_websocket_client_abort_connection(client, WEBSOCKET_ERROR_TYPE_TCP_TRANSPORT);
             xSemaphoreGiveRecursive(client->lock);
             return ret;
 #else
-            // Already holding client->lock, safe to call
-            esp_websocket_client_abort_connection(client, WEBSOCKET_ERROR_TYPE_TCP_TRANSPORT);
             goto unlock_and_return;
 #endif
         }
@@ -1218,6 +1228,12 @@ static void esp_websocket_client_task(void *pv)
         if (xSemaphoreTakeRecursive(client->lock, lock_timeout) != pdPASS) {
             ESP_LOGE(TAG, "Failed to lock ws-client tasks, exiting the task...");
             break;
+        }
+        // Perform aborts requested by sender tasks (see send error path):
+        // the transport must only ever be closed from this task.
+        if (client->pending_abort) {
+            client->pending_abort = false;
+            esp_websocket_client_abort_connection(client, client->pending_abort_error);
         }
         switch ((int)client->state) {
         case WEBSOCKET_STATE_INIT:
