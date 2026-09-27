@@ -1521,6 +1521,8 @@ esp_err_t esp_websocket_client_start(esp_websocket_client_handle_t client)
     }
 
     xEventGroupClearBits(client->status_bits, STOPPED_BIT | CLOSE_FRAME_SENT_BIT | REQUESTED_STOP_BIT | WAKEUP_BIT);
+    // An abort requested during the previous session must not tear down the new one.
+    client->pending_abort = false;
 
     client->task_handle = NULL;
     BaseType_t res;
