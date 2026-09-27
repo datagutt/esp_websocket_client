@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.1 (datagutt fork)
+
+### Bug Fixes
+
+- defer sender transport aborts to the websocket task (cross task TLS teardown use after free)
+- drop a stale pending abort when the client restarts
+- refuse `esp_websocket_client_destroy()` from the websocket task
+
 ## [1.8.0](https://github.com/espressif/esp-protocols/commits/websocket-v1.8.0)
 
 ### Features
