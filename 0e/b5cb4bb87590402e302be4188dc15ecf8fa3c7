@@ -1,0 +1,18 @@
+CHANGELOG.md
+  h_10d2e54b37dca7 3-10
+README.md
+  h_10d2e54b37dca7 1-18
+idf_component.yml
+  h_10d2e54b37dca7 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0eb5cb4bb87590402e302be4188dc15ecf8fa3c7",
+  "prompts": {},
+  "humans": {
+    "h_10d2e54b37dca7": {
+      "author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
